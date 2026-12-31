@@ -12,12 +12,12 @@ public class UploadTests(ApiFixture api) : IAsyncLifetime
 {
     public Task InitializeAsync() => api.ResetAsync();
 
-    public Task DisposeAsync()
+    public async Task DisposeAsync()
     {
-        // No test may leave an uploaded file behind.
-        if (Directory.Exists(api.StoragePath))
-            Assert.Empty(Directory.GetFiles(api.StoragePath));
-        return Task.CompletedTask;
+        // No test may leave an uploaded file behind. The file goes just after the job is marked finished.
+        for (var i = 0; i < 50 && StoredFiles().Length > 0; i++)
+            await Task.Delay(100);
+        Assert.Empty(StoredFiles());
     }
 
     [Fact]
@@ -153,6 +153,8 @@ public class UploadTests(ApiFixture api) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    private string[] StoredFiles() => Directory.Exists(api.StoragePath) ? Directory.GetFiles(api.StoragePath) : [];
+
     private static async Task<string> SampleAsync(int rows)
     {
         var writer = new StringWriter { NewLine = "\n" };
@@ -162,14 +164,14 @@ public class UploadTests(ApiFixture api) : IAsyncLifetime
 
     private static async Task<string> FirstSkuAsync() => (await SampleAsync(1)).Split('\n')[1].Split(',')[1];
 
-    private async Task<ImportErrorsPage> GetErrorsAsync(Guid jobId, string query = "") =>
-        (await api.CreateClient().GetFromJsonAsync<ImportErrorsPage>($"/api/imports/{jobId}/errors{query}"))!;
+    private async Task<PagedResponse<ImportErrorResponse>> GetErrorsAsync(Guid jobId, string query = "") =>
+        (await api.CreateClient().GetFromJsonAsync<PagedResponse<ImportErrorResponse>>($"/api/imports/{jobId}/errors{query}"))!;
 
     private async Task<ImportJobResponse> ImportAsync(string csv)
     {
         var response = await UploadAsync(csv, "sales.csv");
-        response.EnsureSuccessStatusCode();
-        return (await response.Content.ReadFromJsonAsync<ImportJobResponse>())!;
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        return await api.WaitForJobAsync((await response.Content.ReadFromJsonAsync<ImportJobResponse>())!.Id);
     }
 
     private async Task<HttpResponseMessage> UploadAsync(string content, string fileName)

@@ -13,17 +13,31 @@ public class ImportProcessor(
 {
     private const int MaxRawDataLength = 4000;
 
-    public async Task<ImportJob> RunAsync(Guid jobId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Runs a job, or continues one that was interrupted. If cancelled, the job stays Running so that it
+    /// can be continued later.
+    /// </summary>
+    public async Task RunAsync(Guid jobId, CancellationToken cancellationToken)
     {
         var job = await db.ImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
-        job.Start();
-        await db.SaveChangesAsync(cancellationToken);
+        if (job.Status == ImportStatus.Pending)
+        {
+            job.Start();
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        else
+        {
+            logger.LogInformation("Continuing import {JobId} after row {Rows}", jobId, job.TotalRows);
+        }
 
         try
         {
             await using (var file = files.OpenRead(jobId))
             {
-                var batches = SalesCsvReader.ReadAsync(file, cancellationToken).Chunk(options.Value.BatchSize);
+                // TotalRows is saved together with each batch, so it says exactly where to continue.
+                var batches = SalesCsvReader.ReadAsync(file, cancellationToken)
+                    .Skip(checked((int)job.TotalRows))
+                    .Chunk(options.Value.BatchSize);
                 await foreach (var batch in batches.WithCancellation(cancellationToken))
                     await SaveBatchAsync(job, batch, cancellationToken);
             }
@@ -31,21 +45,23 @@ public class ImportProcessor(
             job.Complete();
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is not OperationCanceledException)
+        catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogError(exception, "Import {JobId} failed", jobId);
 
             // Reload, so the counts match what was really saved.
             db.ChangeTracker.Clear();
             job = await db.ImportJobs.SingleAsync(j => j.Id == jobId, cancellationToken);
-            job.Fail(exception is InvalidImportException
-                ? exception.Message
-                : "The import stopped because of an unexpected error.");
+            job.Fail(exception switch
+            {
+                InvalidImportException => exception.Message,
+                FileNotFoundException or DirectoryNotFoundException => "The uploaded file is no longer available.",
+                _ => "The import stopped because of an unexpected error."
+            });
             await db.SaveChangesAsync(cancellationToken);
         }
 
         files.Delete(jobId);
-        return job;
     }
 
     private async Task SaveBatchAsync(ImportJob job, SalesCsvRow[] rows, CancellationToken cancellationToken)

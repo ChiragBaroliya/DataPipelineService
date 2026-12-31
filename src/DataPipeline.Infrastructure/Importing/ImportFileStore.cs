@@ -28,7 +28,11 @@ public class ImportFileStore(IOptions<ImportOptions> options)
     public Stream OpenRead(Guid jobId) => new FileStream(PathFor(jobId), FileMode.Open, FileAccess.Read,
         FileShare.Read, 81920, FileOptions.Asynchronous | FileOptions.SequentialScan);
 
-    public void Delete(Guid jobId) => File.Delete(PathFor(jobId));
+    public void Delete(Guid jobId)
+    {
+        if (File.Exists(PathFor(jobId)))
+            File.Delete(PathFor(jobId));
+    }
 
     private string PathFor(Guid jobId) => Path.Combine(_folder, $"{jobId}.csv");
 }

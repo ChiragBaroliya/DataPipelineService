@@ -1,3 +1,5 @@
+using System.Net.Http.Json;
+using DataPipeline.Api.Imports;
 using DataPipeline.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -38,6 +40,21 @@ public class ApiFixture : WebApplicationFactory<Program>
     {
         await using var scope = Services.CreateAsyncScope();
         await action(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    /// <summary>Asks the API about a job until it has finished.</summary>
+    public async Task<ImportJobResponse> WaitForJobAsync(Guid id)
+    {
+        var client = CreateClient();
+        for (var i = 0; i < 300; i++)
+        {
+            var job = await client.GetFromJsonAsync<ImportJobResponse>($"/api/imports/{id}");
+            if (job!.FinishedAt is not null)
+                return job;
+            await Task.Delay(100);
+        }
+
+        throw new TimeoutException($"Import {id} did not finish in 30 seconds.");
     }
 
     private static string GetTestConnectionString()

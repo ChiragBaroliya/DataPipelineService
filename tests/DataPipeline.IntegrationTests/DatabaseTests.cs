@@ -37,6 +37,7 @@ public class DatabaseTests(ApiFixture api) : IAsyncLifetime
     {
         var job = new ImportJob { FileName = "sales.csv" };
         job.Start();
+        job.Complete(); // the worker leaves finished jobs alone
 
         await api.WithDbAsync(async db =>
         {
@@ -50,7 +51,7 @@ public class DatabaseTests(ApiFixture api) : IAsyncLifetime
             var savedJob = await db.ImportJobs.SingleAsync(j => j.Id == job.Id);
             var savedError = await db.ImportErrors.SingleAsync(e => e.ImportJobId == job.Id);
 
-            Assert.Equal(ImportStatus.Running, savedJob.Status);
+            Assert.Equal(ImportStatus.Completed, savedJob.Status);
             Assert.Equal(7, savedError.RowNumber);
         });
     }

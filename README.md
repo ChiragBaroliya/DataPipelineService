@@ -2,7 +2,7 @@
 
 Imports sales records from CSV files into PostgreSQL. Built with .NET 10, ASP.NET Core and EF Core.
 
-**Status:** Phase 3 of 6. CSV files are checked row by row, good rows are saved and bad rows are reported. Imports still run inside the request; background processing comes in Phase 4.
+**Status:** Phase 4 of 6. Imports run in the background with live progress. Retries and cancelling come in Phase 5.
 
 ## Setup
 
@@ -49,6 +49,18 @@ The file needs these columns, in any order: `OrderNumber`, `ProductSku`, `Produc
 | `Imports:StoragePath` | `uploads` | Holds each file until its import ends |
 | `Imports:MaxUploadBytes` | 1 GB | Largest allowed request |
 | `Imports:BatchSize` | 1000 | Rows saved at a time |
+
+The upload returns `202 Accepted` with a job ID straight away, and the import runs in the background. Follow it with:
+
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/imports` | All jobs, newest first (`page`, `pageSize`) |
+| `GET /api/imports/{id}` | Status and row counts, updated after every batch |
+| `GET /api/imports/{id}/errors` | Rows that could not be imported (`page`, `pageSize`) |
+
+While a job runs, `totalRows` is the number of rows read so far.
+
+Jobs run one at a time, oldest first. If the API stops during an import, the job continues from its last saved batch when the API starts again. Run only one copy of the API against a database.
 
 ### Bad and repeated rows
 

@@ -6,6 +6,7 @@ public class ImportJob
     public required string FileName { get; init; }
     public ImportStatus Status { get; private set; } = ImportStatus.Pending;
 
+    /// <summary>Rows read so far. An interrupted job continues after this many.</summary>
     public long TotalRows { get; set; }
     public long SavedRows { get; set; }
     public long FailedRows { get; set; }
