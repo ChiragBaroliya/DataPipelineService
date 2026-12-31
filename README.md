@@ -65,6 +65,10 @@ While a job runs, `totalRows` is the number of rows read so far.
 
 Jobs run one at a time, oldest first. If the API stops during an import, the job continues from its last saved batch when the API starts again. Run only one copy of the API against a database.
 
+A cancelled job keeps the rows it has already saved. Upload the file again to import the rest; saved rows are skipped.
+
+If the database is briefly unavailable, the import tries again with growing waits. After the last retry the job stays `Running`, and it continues once the database is back. Rows are not lost or counted twice.
+
 ### Bad and repeated rows
 
 A bad row does not stop the import. See the bad rows, with their row number, reasons and original text:
