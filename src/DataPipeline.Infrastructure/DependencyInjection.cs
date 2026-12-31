@@ -1,0 +1,22 @@
+using DataPipeline.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace DataPipeline.Infrastructure;
+
+public static class DependencyInjection
+{
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services)
+    {
+        services.AddDbContext<AppDbContext>((provider, options) =>
+        {
+            var connectionString = provider.GetRequiredService<IConfiguration>().GetConnectionString("Database")
+                ?? throw new InvalidOperationException(
+                    "Connection string 'Database' is missing. Set it with user-secrets or ConnectionStrings__Database.");
+            options.UseNpgsql(connectionString);
+        });
+
+        return services;
+    }
+}

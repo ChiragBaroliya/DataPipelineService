@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DataPipeline.Api/DataPipeline.Api.csproj" />
+    <Project Path="src/DataPipeline.Core/DataPipeline.Core.csproj" />
+    <Project Path="src/DataPipeline.Infrastructure/DataPipeline.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DataPipeline.IntegrationTests/DataPipeline.IntegrationTests.csproj" />
+    <Project Path="tests/DataPipeline.UnitTests/DataPipeline.UnitTests.csproj" />
+  </Folder>
+</Solution>
