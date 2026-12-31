@@ -2,7 +2,7 @@
 
 Imports sales records from CSV files into PostgreSQL. Built with .NET 10, ASP.NET Core and EF Core.
 
-**Status:** Phase 4 of 6. Imports run in the background with live progress. Retries and cancelling come in Phase 5.
+**Status:** Phase 5 of 6. Imports retry temporary database problems and can be cancelled. The 1-million-row test and Docker packaging come in Phase 6.
 
 ## Setup
 
@@ -49,6 +49,8 @@ The file needs these columns, in any order: `OrderNumber`, `ProductSku`, `Produc
 | `Imports:StoragePath` | `uploads` | Holds each file until its import ends |
 | `Imports:MaxUploadBytes` | 1 GB | Largest allowed request |
 | `Imports:BatchSize` | 1000 | Rows saved at a time |
+| `Imports:MaxRetries` | 6 | Retries after a temporary database problem |
+| `Imports:RetryDelay` | `00:00:01` | First wait; it doubles each time, up to 15 seconds |
 
 The upload returns `202 Accepted` with a job ID straight away, and the import runs in the background. Follow it with:
 
@@ -57,6 +59,7 @@ The upload returns `202 Accepted` with a job ID straight away, and the import ru
 | `GET /api/imports` | All jobs, newest first (`page`, `pageSize`) |
 | `GET /api/imports/{id}` | Status and row counts, updated after every batch |
 | `GET /api/imports/{id}/errors` | Rows that could not be imported (`page`, `pageSize`) |
+| `POST /api/imports/{id}/cancel` | Stops a waiting or running job; `409` if it has already finished |
 
 While a job runs, `totalRows` is the number of rows read so far.
 
