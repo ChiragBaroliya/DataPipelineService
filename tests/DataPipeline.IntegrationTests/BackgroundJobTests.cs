@@ -53,6 +53,7 @@ public class BackgroundJobTests(ApiFixture api) : IAsyncLifetime
             await db.SaveChangesAsync();
         });
 
+        api.NotifyWorker();
         var finished = await api.WaitForJobAsync(job.Id);
 
         Assert.Equal("Completed", finished.Status);
@@ -70,6 +71,7 @@ public class BackgroundJobTests(ApiFixture api) : IAsyncLifetime
             await db.SaveChangesAsync();
         });
 
+        api.NotifyWorker();
         var finished = await api.WaitForJobAsync(job.Id);
 
         Assert.Equal("Failed", finished.Status);

@@ -1,5 +1,8 @@
 using System.Net.Http.Json;
+using System.Text;
 using DataPipeline.Api.Imports;
+using DataPipeline.Core.Entities;
+using DataPipeline.Infrastructure.Importing;
 using DataPipeline.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -19,6 +22,8 @@ public class ApiCollection : ICollectionFixture<ApiFixture>
 
 public class ApiFixture : WebApplicationFactory<Program>
 {
+    public CommitFaults CommitFaults { get; } = new();
+
     public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), $"datapipeline-tests-{Guid.NewGuid():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -28,8 +33,29 @@ public class ApiFixture : WebApplicationFactory<Program>
             new Dictionary<string, string?>
             {
                 ["ConnectionStrings:Database"] = GetTestConnectionString(),
-                ["Imports:StoragePath"] = StoragePath
+                ["Imports:StoragePath"] = StoragePath,
+                ["Imports:RetryDelay"] = "00:00:00.200"
             }));
+        builder.ConfigureServices(services =>
+            services.ConfigureDbContext<AppDbContext>(options => options.AddInterceptors(CommitFaults)));
+    }
+
+    /// <summary>Starts waiting jobs now instead of at the worker's next check.</summary>
+    public void NotifyWorker() => Services.GetRequiredService<ImportSignal>().Notify();
+
+    /// <summary>Queues a job without going through the upload endpoint.</summary>
+    public async Task<Guid> AddJobAsync(string csv)
+    {
+        var job = new ImportJob { FileName = "sales.csv" };
+        await Services.GetRequiredService<ImportFileStore>()
+            .SaveAsync(job.Id, new MemoryStream(Encoding.UTF8.GetBytes(csv)), default);
+        await WithDbAsync(async db =>
+        {
+            db.Add(job);
+            await db.SaveChangesAsync();
+        });
+        NotifyWorker();
+        return job.Id;
     }
 
     /// <summary>Empties the test database.</summary>

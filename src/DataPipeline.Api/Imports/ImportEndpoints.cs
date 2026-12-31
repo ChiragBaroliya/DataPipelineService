@@ -29,6 +29,11 @@ public static class ImportEndpoints
             .Produces<ImportJobResponse>()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
+        imports.MapPost("/{id:guid}/cancel", CancelAsync)
+            .Produces<ImportJobResponse>()
+            .ProducesProblem(StatusCodes.Status404NotFound)
+            .ProducesProblem(StatusCodes.Status409Conflict);
+
         imports.MapGet("/{id:guid}/errors", GetErrorsAsync)
             .Produces<PagedResponse<ImportErrorResponse>>()
             .ProducesProblem(StatusCodes.Status400BadRequest)
@@ -102,6 +107,25 @@ public static class ImportEndpoints
     {
         var job = await db.ImportJobs.AsNoTracking().SingleOrDefaultAsync(j => j.Id == id, cancellationToken);
         return job is null ? JobNotFound() : Results.Ok(ImportJobResponse.From(job));
+    }
+
+    private static async Task<IResult> CancelAsync(
+        Guid id, AppDbContext db, ImportFileStore files, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var job = await db.LoadForUpdateAsync(id, cancellationToken);
+        if (job is null)
+            return JobNotFound();
+        if (job.FinishedAt is not null)
+            return Results.Problem($"This import is already {job.Status}.", statusCode: StatusCodes.Status409Conflict);
+
+        // The worker checks the status before every batch, so nothing is saved after this commit.
+        job.Cancel();
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+
+        files.Delete(id);
+        return Results.Ok(ImportJobResponse.From(job));
     }
 
     private static async Task<IResult> GetErrorsAsync(

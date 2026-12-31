@@ -22,6 +22,7 @@ public static class DependencyInjection
         services.AddSingleton<ImportFileStore>();
         services.AddScoped<SalesRecordWriter>();
         services.AddScoped<ImportProcessor>();
+        services.AddSingleton<DatabaseRetry>();
         services.AddSingleton<ImportSignal>();
         services.AddHostedService<ImportWorker>();
 
