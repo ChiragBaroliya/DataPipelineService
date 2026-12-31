@@ -484,3 +484,7 @@ $RECYCLE.BIN/
 # Local secrets
 .mcp.json
 .env
+
+# Uploaded and generated data
+uploads/
+/sample-data/

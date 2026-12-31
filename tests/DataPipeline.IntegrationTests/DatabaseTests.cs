@@ -5,8 +5,12 @@ using Npgsql;
 
 namespace DataPipeline.IntegrationTests;
 
-public class DatabaseTests(ApiFixture api) : IClassFixture<ApiFixture>
+[Collection(ApiCollection.Name)]
+public class DatabaseTests(ApiFixture api) : IAsyncLifetime
 {
+    public Task InitializeAsync() => api.ResetAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [Fact]
     public async Task Health_endpoint_reports_the_database_is_reachable()
     {

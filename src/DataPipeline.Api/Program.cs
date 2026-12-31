@@ -1,10 +1,14 @@
+using DataPipeline.Api.Imports;
 using DataPipeline.Infrastructure;
+using DataPipeline.Infrastructure.Importing;
 using DataPipeline.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+var importOptions = builder.Configuration.GetSection(ImportOptions.Section).Get<ImportOptions>() ?? new ImportOptions();
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.Limits.MaxRequestBodySize = importOptions.MaxUploadBytes);
+
 builder.Services.AddOpenApi();
 builder.Services.AddInfrastructure();
 builder.Services.AddHealthChecks().AddDbContextCheck<AppDbContext>();
@@ -20,7 +24,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseHttpsRedirection();
-app.MapControllers();
+app.MapImportEndpoints();
 app.MapHealthChecks("/health");
 
 app.Run();

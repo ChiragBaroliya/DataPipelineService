@@ -1,3 +1,4 @@
+using DataPipeline.Infrastructure.Importing;
 using DataPipeline.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -16,6 +17,10 @@ public static class DependencyInjection
                     "Connection string 'Database' is missing. Set it with user-secrets or ConnectionStrings__Database.");
             options.UseNpgsql(connectionString);
         });
+
+        services.AddOptions<ImportOptions>().BindConfiguration(ImportOptions.Section);
+        services.AddSingleton<ImportFileStore>();
+        services.AddScoped<ImportProcessor>();
 
         return services;
     }

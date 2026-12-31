@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\DataPipeline.Core\DataPipeline.Core.csproj" />
+    <ProjectReference Include="..\..\src\DataPipeline.Infrastructure\DataPipeline.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\DataPipeline.Api\DataPipeline.Api.csproj" />
+    <ProjectReference Include="..\..\tools\DataPipeline.SampleData\DataPipeline.SampleData.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,6 +1,7 @@
 using DataPipeline.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -8,14 +9,30 @@ using Npgsql;
 namespace DataPipeline.IntegrationTests;
 
 /// <summary>Runs the real API against the PostgreSQL database in ConnectionStrings:TestDatabase.</summary>
+[CollectionDefinition(Name)]
+public class ApiCollection : ICollectionFixture<ApiFixture>
+{
+    public const string Name = "API";
+}
+
 public class ApiFixture : WebApplicationFactory<Program>
 {
+    public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), $"datapipeline-tests-{Guid.NewGuid():N}");
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development"); // applies migrations on startup
         builder.ConfigureAppConfiguration(config => config.AddInMemoryCollection(
-            new Dictionary<string, string?> { ["ConnectionStrings:Database"] = GetTestConnectionString() }));
+            new Dictionary<string, string?>
+            {
+                ["ConnectionStrings:Database"] = GetTestConnectionString(),
+                ["Imports:StoragePath"] = StoragePath
+            }));
     }
+
+    /// <summary>Empties the test database.</summary>
+    public Task ResetAsync() => WithDbAsync(db =>
+        db.Database.ExecuteSqlRawAsync("""TRUNCATE "ImportJobs", "Records", "ImportErrors" """));
 
     public async Task WithDbAsync(Func<AppDbContext, Task> action)
     {

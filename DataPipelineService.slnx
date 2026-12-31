@@ -8,4 +8,7 @@
     <Project Path="tests/DataPipeline.IntegrationTests/DataPipeline.IntegrationTests.csproj" />
     <Project Path="tests/DataPipeline.UnitTests/DataPipeline.UnitTests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/DataPipeline.SampleData/DataPipeline.SampleData.csproj" />
+  </Folder>
 </Solution>
