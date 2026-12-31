@@ -14,10 +14,12 @@ public static class SalesCsvReader
     public static async IAsyncEnumerable<SalesCsvRow> ReadAsync(
         Stream stream, [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
+        var badQuotes = false;
         using var csv = new CsvReader(new StreamReader(stream), new CsvConfiguration(CultureInfo.InvariantCulture)
         {
             TrimOptions = TrimOptions.Trim,
             MissingFieldFound = null,
+            BadDataFound = _ => badQuotes = true, // raised while a field is read
             MaxFieldSize = 100_000 // an unclosed quote must not pull the whole file into memory
         });
 
@@ -37,7 +39,19 @@ public static class SalesCsvReader
         while (await ReadNextAsync(csv))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            yield return new SalesCsvRow(csv.Parser.Row, Field(0), Field(1), Field(2), Field(3), Field(4), Field(5), Field(6));
+
+            badQuotes = false;
+            var row = new SalesCsvRow(csv.Parser.Row, Field(0), Field(1), Field(2), Field(3), Field(4), Field(5), Field(6))
+            {
+                RawData = csv.Parser.RawRecord.TrimEnd('\r', '\n')
+            };
+
+            if (badQuotes)
+                row = row with { FormatProblem = "The row has misplaced quotes" };
+            else if (csv.Parser.Count != header.Length)
+                row = row with { FormatProblem = $"Expected {header.Length} columns but found {csv.Parser.Count}" };
+
+            yield return row;
         }
 
         string? Field(int column) => csv.GetField(positions[column]);
@@ -51,8 +65,9 @@ public static class SalesCsvReader
         }
         catch (CsvHelperException)
         {
+            // The next row cannot be found from here, so the import has to stop.
             // CsvHelper's own message can contain the row's data, so it is not passed on.
-            throw new InvalidImportException($"Row {csv.Parser.Row} is not valid CSV.");
+            throw new InvalidImportException($"The file cannot be read past row {csv.Parser.Row}. Check for a quote that is never closed.");
         }
     }
 }

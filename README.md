@@ -2,7 +2,7 @@
 
 Imports sales records from CSV files into PostgreSQL. Built with .NET 10, ASP.NET Core and EF Core.
 
-**Status:** Phase 2 of 6. CSV files can be uploaded and saved. Imports still run inside the request, and the first bad or repeated row stops the job. Row-by-row error reports come in Phase 3 and background processing in Phase 4.
+**Status:** Phase 3 of 6. CSV files are checked row by row, good rows are saved and bad rows are reported. Imports still run inside the request; background processing comes in Phase 4.
 
 ## Setup
 
@@ -49,6 +49,23 @@ The file needs these columns, in any order: `OrderNumber`, `ProductSku`, `Produc
 | `Imports:StoragePath` | `uploads` | Holds each file until its import ends |
 | `Imports:MaxUploadBytes` | 1 GB | Largest allowed request |
 | `Imports:BatchSize` | 1000 | Rows saved at a time |
+
+### Bad and repeated rows
+
+A bad row does not stop the import. See the bad rows, with their row number, reasons and original text:
+
+```
+curl.exe "http://localhost:5297/api/imports/<job id>/errors?page=1&pageSize=50"
+```
+
+`pageSize` can be up to 200. Row numbers count the header as row 1.
+
+A sale is identified by `OrderNumber` and `ProductSku` together:
+
+- Repeated within one file: the first row is saved and later ones are reported as errors (`failedRows`).
+- Already saved by an earlier import: the row is skipped and counted in `skippedRows`, so importing a file again adds nothing.
+
+The whole job fails only if the file cannot be read, for example when a column is missing.
 
 ## Tests
 

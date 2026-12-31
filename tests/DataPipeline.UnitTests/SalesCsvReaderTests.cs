@@ -56,4 +56,26 @@ public class SalesCsvReaderTests
             break;
         }
     }
+
+    [Fact]
+    public async Task Flags_broken_rows_and_carries_on()
+    {
+        var rows = await ReadAsync(Header
+            + "O1,S1,Mouse,1,5,2026-01-01\n"
+            + "O2,S1,Mon\"itor,1,5,2026-01-01,\n"
+            + "O3,S1,Mouse,1,5,2026-01-01,\n");
+
+        Assert.Equal("Expected 7 columns but found 6", rows[0].FormatProblem);
+        Assert.Equal("The row has misplaced quotes", rows[1].FormatProblem);
+        Assert.Null(rows[2].FormatProblem);
+        Assert.Equal("O1,S1,Mouse,1,5,2026-01-01", rows[0].RawData);
+    }
+
+    [Fact]
+    public async Task Row_numbers_count_blank_lines()
+    {
+        var rows = await ReadAsync(Header + "O1,S1,Mouse,1,5,2026-01-01,\n\nO2,S1,Mouse,1,5,2026-01-01,\n");
+
+        Assert.Equal([2, 4], rows.Select(r => r.RowNumber));
+    }
 }

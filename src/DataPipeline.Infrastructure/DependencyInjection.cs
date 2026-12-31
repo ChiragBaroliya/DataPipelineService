@@ -20,6 +20,7 @@ public static class DependencyInjection
 
         services.AddOptions<ImportOptions>().BindConfiguration(ImportOptions.Section);
         services.AddSingleton<ImportFileStore>();
+        services.AddScoped<SalesRecordWriter>();
         services.AddScoped<ImportProcessor>();
 
         return services;

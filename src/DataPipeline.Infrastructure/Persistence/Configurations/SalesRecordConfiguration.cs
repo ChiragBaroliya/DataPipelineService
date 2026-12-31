@@ -9,11 +9,11 @@ internal class SalesRecordConfiguration : IEntityTypeConfiguration<SalesRecord>
     public void Configure(EntityTypeBuilder<SalesRecord> builder)
     {
         builder.ToTable("Records");
-        builder.Property(r => r.OrderNumber).HasMaxLength(50);
-        builder.Property(r => r.ProductSku).HasMaxLength(50);
-        builder.Property(r => r.ProductName).HasMaxLength(200);
+        builder.Property(r => r.OrderNumber).HasMaxLength(SalesRecord.OrderNumberMaxLength);
+        builder.Property(r => r.ProductSku).HasMaxLength(SalesRecord.ProductSkuMaxLength);
+        builder.Property(r => r.ProductName).HasMaxLength(SalesRecord.ProductNameMaxLength);
         builder.Property(r => r.UnitPrice).HasPrecision(18, 2);
-        builder.Property(r => r.CustomerEmail).HasMaxLength(254);
+        builder.Property(r => r.CustomerEmail).HasMaxLength(SalesRecord.CustomerEmailMaxLength);
 
         // Stops the same sale being stored twice, even when a file is imported again.
         builder.HasIndex(r => new { r.OrderNumber, r.ProductSku }).IsUnique();

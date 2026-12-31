@@ -9,4 +9,11 @@ public record SalesCsvRow(
     string? Quantity,
     string? UnitPrice,
     string? SaleDate,
-    string? CustomerEmail);
+    string? CustomerEmail)
+{
+    /// <summary>The row exactly as it appears in the file.</summary>
+    public string RawData { get; init; } = "";
+
+    /// <summary>Set when the row's layout is broken, so its fields cannot be trusted.</summary>
+    public string? FormatProblem { get; init; }
+}
