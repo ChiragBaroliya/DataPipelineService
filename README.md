@@ -196,3 +196,7 @@ Ten times more rows used 12% more memory.
 | `src/DataPipeline.Infrastructure` | Database, CSV reading, validation and background worker |
 | `tests` | Unit and integration tests |
 | `tools/DataPipeline.SampleData` | Sample file generator |
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
