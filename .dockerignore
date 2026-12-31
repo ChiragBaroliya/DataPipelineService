@@ -1,0 +1,6 @@
+# Only the source code goes into the image
+*
+!src/
+**/bin/
+**/obj/
+**/uploads/

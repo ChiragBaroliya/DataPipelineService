@@ -33,3 +33,32 @@ jobs:
           dotnet-version: 10.0.x
       - run: dotnet build --configuration Release
       - run: dotnet test --configuration Release --no-build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the image and start everything
+        run: |
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+          docker compose up --build --detach --wait
+          curl --silent --show-error --fail --retry 30 --retry-delay 1 --retry-all-errors http://localhost:8080/health
+      - name: Import a file in the container
+        run: |
+          dotnet run --project tools/DataPipeline.SampleData -- sample-data/ci.csv 10000 5 | tee sample.txt
+          bad=$(grep -oP '\(\K[0-9]+' sample.txt)
+          id=$(curl --silent --fail -F "file=@sample-data/ci.csv" http://localhost:8080/api/imports | jq -r .id)
+          for i in $(seq 60); do
+            job=$(curl --silent --fail "http://localhost:8080/api/imports/$id")
+            [ "$(jq -r .finishedAt <<< "$job")" != null ] && break
+            sleep 1
+          done
+          jq . <<< "$job"
+          jq --exit-status --argjson bad "$bad" \
+            '.status == "Completed" and .failedRows == $bad and .savedRows == 10000 - $bad' <<< "$job"
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
